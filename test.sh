@@ -8,9 +8,10 @@ mkdir -p logs
 terminal_log="logs/test_terminal_$(date +%Y%m%d_%H%M%S).log"
 exec > >(tee "$terminal_log") 2>&1
 printf '终端日志：%s\n' "$terminal_log"
+bash app_actions/wsl_run_app.sh --check-device || exit 1
 
 # 按学长原版的 20 组参数，分别测试四种数量；每组默认 10 轮。
-workloads=(12 14 16)
+workloads=(16 14 12)
 sizes=(1024 4096)
 intervals=(10 60)
 pools=(5 10)
@@ -30,7 +31,7 @@ run_config() {
 }
 
 # 预热使用全部 17 项，对应原版的重型预热，仅执行一次。
-run_config -t 0 -a 17 -p warmup
+# run_config -t 0 -a 17 -p warmup
 
 for count in "${workloads[@]}"; do
     # no flash / zram

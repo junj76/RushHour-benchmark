@@ -37,7 +37,13 @@ enum class ArgType(val code: Int) {
 }
 
 class AppCommand : CliktCommand(name = "android-app-launch-test") {
-    val rounds: Int by option("--rounds", help = "Number of workload rounds; defaults to 10")
+    val actionMode: Int by option("-c", "--action-mode", help = "App actions: 0=Monkey (default), 1=fixed scripts")
+        .int()
+        .default(0)
+        .validate { require(it in 0..1) { "action mode must be 0 (Monkey) or 1 (fixed scripts)" } }
+
+    val appNames: String? by option("--app-names", help = "Comma-separated workload names; must match -a count")
+    val rounds: Int by option("--rounds", help = "Number of workload rounds; defaults to 5")
         .int()
         .default(com.junj.config.DEFAULT_TEST_ROUND_COUNT)
         .validate { require(it > 0) { "rounds must be greater than 0" } }
@@ -112,6 +118,13 @@ class AppCommand : CliktCommand(name = "android-app-launch-test") {
 
 fun parseArgs(args: Array<String>): ExperimentConfig {
     val command = AppCommand().also { it.main(args) }
+    val selectedAppNames = command.appNames?.split(',')?.map { it.trim() }
+    if (selectedAppNames != null) {
+        require(selectedAppNames.size == command.appCount) { "--app-names count must match -a" }
+        require(selectedAppNames.distinct().size == selectedAppNames.size) { "--app-names must not contain duplicates" }
+        val knownNames = globalAppInfos.map { it.name }.toSet()
+        require(selectedAppNames.all { it in knownNames }) { "Unknown app names: ${selectedAppNames.filterNot { it in knownNames }}" }
+    }
     val flashSize = command.flashSize
     if (flashSize != null) {
         require(
@@ -166,7 +179,9 @@ fun parseArgs(args: Array<String>): ExperimentConfig {
 
     return ExperimentConfig(
         swapType = command.type,
+        actionMode = command.actionMode,
         appCount = command.appCount,
+        selectedAppNames = selectedAppNames,
         randomSeed = command.randomSeed,
         timestamp = timestamp,
         outputDirectory = File("../logs/$timestamp"),
