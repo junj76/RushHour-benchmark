@@ -68,3 +68,4 @@ val globalAppInfos = arrayOf(
 )
 
 // -a N 选取上面列表前 N 项；Shorts 和 YouTube 是同一包名的两个测试场景。
+

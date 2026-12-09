@@ -8,6 +8,15 @@ import java.nio.file.Paths
 
 class TouchSimulatorTest {
     @Test
+    fun `monkey uses package and agreed parameters without script files`() {
+        val adb = RecordingAdb()
+        val simulator = TouchSimulator(adb, Paths.get("/nonexistent/monkey-test-actions"))
+        simulator.simulateMonkey("com.alibaba.aliexpresshd")
+        assertEquals(listOf("monkey -p com.alibaba.aliexpresshd --throttle 200 -v 200"), adb.shellCommands)
+        assertEquals(emptyList(), adb.rootCommands)
+    }
+
+    @Test
     fun `short video feed emits one swipe command per requested page`() {
         val adb = RecordingAdb()
         val simulator = TouchSimulator(adb)
@@ -54,8 +63,12 @@ class TouchSimulatorTest {
 
     private class RecordingAdb : AdbExecutor {
         val rootCommands = mutableListOf<String>()
+        val shellCommands = mutableListOf<String>()
 
-        override fun shell(command: String): CommandResult = CommandResult(0, "")
+        override fun shell(command: String): CommandResult {
+            shellCommands += command
+            return CommandResult(0, "")
+        }
 
         override fun rootShell(command: String): CommandResult {
             rootCommands += command

@@ -12,6 +12,7 @@ class ZramWritebackTest {
     fun `mapped writeback uses partition offset zero and sets backing before disksize`() {
         val adb = supportingAdb(mapOf(
             "cat $ZRAM_SYSFS/disksize" to listOf("6054678528"),
+            "cat $ZRAM_SYSFS/mm_stat" to listOf("0 0 0 0 0"),
             "blockdev --getsize64 /dev/block/by-name/swap_area" to listOf("17179869184"),
             "dmctl getpath flash_swap" to listOf("/dev/block/dm-13"),
         ))
@@ -22,7 +23,8 @@ class ZramWritebackTest {
         val backing = adb.issued.indexOf("echo /dev/block/dm-13 > $ZRAM_SYSFS/backing_dev")
         val size = adb.issued.indexOf("echo 6054678528 > $ZRAM_SYSFS/disksize")
         assertTrue(reset >= 0 && reset < backing && backing < size)
-        assertEquals("swapon $ZRAM_DEVICE", adb.issued.last())
+        assertTrue(adb.issued.contains("echo 0 > $ZRAM_SYSFS/mem_limit"))
+        assertTrue(adb.issued.indexOf("echo 0 > $ZRAM_SYSFS/mem_limit") < adb.issued.indexOf("swapon $ZRAM_DEVICE"))
         assertTrue(adb.issued.none { it.startsWith("dd ") || it.startsWith("losetup ") })
     }
 
@@ -31,6 +33,26 @@ class ZramWritebackTest {
         val adb = FakeAdb(mapOf("blockdev --getsize64 /dev/block/by-name/swap_area" to listOf("1073741824")))
         assertFailsWith<IllegalStateException> { mapFlashDevice(adb, 4096) }
         assertTrue(adb.issued.none { it.startsWith("dmctl create") })
+    }
+
+    @Test
+    fun `mapped writeback applies explicit capacities and rejects wrong readback`() {
+        fun device(limit: String) = supportingAdb(mapOf(
+            "cat $ZRAM_SYSFS/disksize" to listOf("4294967296"),
+            "cat $ZRAM_SYSFS/mm_stat" to listOf("0 0 0 $limit 0"),
+            "blockdev --getsize64 /dev/block/by-name/swap_area" to listOf("17179869184"),
+            "dmctl getpath flash_swap" to listOf("/dev/block/dm-13"),
+        ))
+        val adb = device("1073741824")
+        enableMappedZramWriteback(adb, 4096, 30, 4096, 1024)
+        val reset = adb.issued.indexOf("echo 1 > $ZRAM_SYSFS/reset")
+        val size = adb.issued.indexOf("echo 4294967296 > $ZRAM_SYSFS/disksize")
+        val limit = adb.issued.indexOf("echo 1073741824 > $ZRAM_SYSFS/mem_limit")
+        val activate = adb.issued.indexOf("swapon $ZRAM_DEVICE")
+        assertTrue(reset >= 0 && reset < size && size < limit && limit < activate)
+        assertFailsWith<IllegalStateException> {
+            enableMappedZramWriteback(device("0"), 4096, 30, 4096, 1024)
+        }
     }
 
     // ------------------------------------------------------------ 命令序列（纯函数）

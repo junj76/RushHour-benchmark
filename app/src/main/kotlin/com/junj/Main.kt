@@ -27,12 +27,13 @@ import kotlin.random.Random
 
 fun main(args: Array<String>) = runBlocking {
     val config = parseArgs(args)
-    rebootDevice()
+    // rebootDevice()
     val output = ExperimentOutputPaths(config.outputDirectory)
     output.create()
     val logger = Logger(output.directory)
     val results = ExperimentResults()
     var apps = globalAppInfos
+        .filter { config.selectedAppNames?.contains(it.name) ?: true }
         .take(config.appCount)
         .shuffled(Random(config.randomSeed))
     logRunHeader(logger, config, apps.map { it.name }, output.directory)

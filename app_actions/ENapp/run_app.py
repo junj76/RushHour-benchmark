@@ -4,6 +4,7 @@ from pathlib import Path
 import sys
 import time
 import math
+import subprocess
 
 from deadline_runner import supervise
 
@@ -69,6 +70,18 @@ def main():
         "--interval", str(args.interval),
         "--timeout", str(args.timeout),
     ]
+
+    # Shorts keeps its player open; never start the home recovery controller.
+    if args.app == "youtube_shorts":
+        limit = args.max_time if args.max_time is not None else args.time + 2 * args.timeout + 5
+        print("[youtube_shorts] leaving the player open; home recovery disabled", flush=True)
+        try:
+            return subprocess.run(command, cwd=BASE_DIR, timeout=limit).returncode
+        except subprocess.TimeoutExpired:
+            print("[youtube_shorts] scenario timed out; player left untouched", file=sys.stderr)
+            return 124
+        except KeyboardInterrupt:
+            return 130
 
     try:
         result, code = supervise(command, args.app, args.time, args.return_timeout,
