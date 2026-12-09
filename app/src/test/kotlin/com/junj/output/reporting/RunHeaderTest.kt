@@ -66,7 +66,9 @@ class RunHeaderTest {
             assertTrue(text.contains("config.workload=workload2"), text)
             assertTrue(text.contains("config.appOrder=bilibili,wps"), text)
             assertTrue(text.contains("config.swapType=1"), text)
-            assertTrue(text.contains("config.testRounds=10"), text)
+            assertTrue(text.contains("config.testRounds=5"), text)
+            assertTrue(text.contains("config.zramDisksizeMiB=device"), text)
+            assertTrue(text.contains("config.zramMemLimitMiB=0"), text)
             // sampleSchema 已被移除：CSV 的格式由列名里的单位后缀自我描述。
             assertTrue(!text.contains("config.sampleSchema"), text)
             // 结构统一：与 type 无关的项也必须存在，只是值为 "-"（这样 comparison.csv 不会出现空白）。

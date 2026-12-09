@@ -44,7 +44,7 @@ fun main(args: Array<String>) = runBlocking {
         config = config,
     ).initSwapByType()
 
-    // restBeforeTest()
+    restBeforeTest()
 
     val writebackJob = if (config.swapType == ArgType.ZRAM_WRITEBACK.code) {
         ZramWritebackJob(

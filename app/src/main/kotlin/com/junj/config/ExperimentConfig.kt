@@ -31,4 +31,6 @@ data class ExperimentConfig(
     val zswapMaxPoolPercent: Int = DEFAULT_ZSWAP_MAX_POOL_PERCENT,
     val selectedAppNames: List<String>? = null,
     val actionMode: Int = 0,
+    val zramDisksizeMiB: Long? = null,
+    val zramMemLimitMiB: Long = 0,
 )

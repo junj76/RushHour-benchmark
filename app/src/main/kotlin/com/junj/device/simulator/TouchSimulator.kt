@@ -38,7 +38,7 @@ class TouchSimulator(
         Thread.sleep(4_000)
         if (name in arrayOf("dianping", "jd", "meituan", "xiecheng", "qqmusic", "wechat", "jd"))
             return
-        if (name in arrayOf("douyin", "kuaishou", "zhihu")) {
+        if (name in arrayOf("douyin", "kuaishou", "zhihu", "youtube")) {
             simulateShortVideoFeed(3, 3_000)
             return
         }

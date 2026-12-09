@@ -1,5 +1,6 @@
 package com.junj.output.reporting
 
+import com.junj.domain.launch.LaunchApplicationItem
 import com.junj.domain.metrics.SamplingItem
 import com.junj.output.logging.Logger
 import java.io.File
@@ -12,6 +13,32 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class SummaryReporterTest {
+    @Test
+    fun `average latency uses actual launches when later rounds skip one app`() {
+        val launches = (1..5).flatMap { round ->
+            List(if (round == 1) 16 else 15) { index ->
+                LaunchApplicationItem(
+                    launchStamp = 0, amStartRound = round, amStartAppName = "app$index",
+                    amStartLaunchState = "HOT", amStartTotalTime = 1000,
+                    amStartWaitTime = 1000, amStartStatus = "ok",
+                    dumpsysGfxInfoJankyFrames = 0.0, dumpsysGfxInfoP50RenderLat = 0,
+                    dumpsysGfxInfoP90RenderLat = 0, dumpsysGfxInfoP95RenderLat = 0,
+                    dumpsysGfxInfoP99RenderLat = 0, dumpsysMemInfoTotalPss = 0,
+                )
+            }
+        }
+        for (records in listOf(launches, emptyList())) {
+            val summary = calculateSummary(
+                launches = records, samples = emptyList(), survivals = emptyList(),
+                appCount = 16, testRoundCount = 5, compressionEngine = CompressionEngine.NONE,
+                runtimeMs = 0, lmkdCount = 0, swapInLatStats = "",
+            )
+            val expected = if (records.isEmpty()) 0L else 1000L
+            assertEquals(expected, summary.latency.plannedAvgMs)
+            assertTrue(renderSummary(summary).lineSequence().any { it == "latency.avgMs=$expected" })
+        }
+    }
+
     private val savedLocale = Locale.getDefault()
 
     @AfterTest

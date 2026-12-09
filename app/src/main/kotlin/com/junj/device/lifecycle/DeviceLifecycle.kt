@@ -1,5 +1,7 @@
 package com.junj.device.lifecycle
 
+import com.junj.device.adb.AdbExecutor
+import com.junj.device.adb.ProcessAdbExecutor
 import com.junj.device.adb.runAdbRootShellCommand
 import com.junj.device.adb.runAdbShellCommand
 import java.util.concurrent.TimeUnit
@@ -17,26 +19,33 @@ private const val SCREEN_OFF_TIMEOUT_MS = 24 * 60 * 60 * 1000L
 /** 点亮屏幕的尝试次数：每次都是"唤醒 + 解锁 + 回读确认"。 */
 private const val WAKE_ATTEMPTS = 3
 
-fun rebootDevice(timeoutSeconds: Long = DEFAULT_REBOOT_TIMEOUT_SECONDS) {
+fun rebootDevice(
+    timeoutSeconds: Long = DEFAULT_REBOOT_TIMEOUT_SECONDS,
+    adb: AdbExecutor = ProcessAdbExecutor,
+) {
     require(timeoutSeconds > 0) { "timeoutSeconds must be greater than 0" }
 
-    val bootIdBeforeReboot = runAdbShellCommand("cat $ANDROID_BOOT_ID_PATH")
-        .takeIf { it.exitCode == 0 }
-        ?.output
-        ?.trim()
-        ?.takeIf { it.isNotEmpty() }
+    val initialBootId = adb.shell("cat $ANDROID_BOOT_ID_PATH")
+    check(initialBootId.exitCode == 0) {
+        "Cannot access Android device before reboot (exit=${initialBootId.exitCode}): " +
+            initialBootId.output.trim() +
+            ". Run 'adb.exe devices -l', check the USB connection and USB debugging authorization, " +
+            "and ensure exactly one target device is selected (ANDROID_SERIAL for multiple devices)."
+    }
+    val bootIdBeforeReboot = initialBootId.output.trim()
+        .takeIf { it.isNotEmpty() }
 
     println("Rebooting Android device...")
-    runAdbRootShellCommand("reboot")
+    adb.rootShell("reboot")
 
     val deadlineNs = System.nanoTime() + TimeUnit.SECONDS.toNanos(timeoutSeconds)
     var lastStatus = "waiting for the device to reconnect"
 
     while (System.nanoTime() < deadlineNs) {
-        val bootCompletedResult = runAdbShellCommand("getprop sys.boot_completed")
+        val bootCompletedResult = adb.shell("getprop sys.boot_completed")
         if (bootCompletedResult.exitCode == 0) {
             val bootCompleted = bootCompletedResult.output.trim() == "1"
-            val bootIdAfterReboot = runAdbShellCommand("cat $ANDROID_BOOT_ID_PATH")
+            val bootIdAfterReboot = adb.shell("cat $ANDROID_BOOT_ID_PATH")
                 .takeIf { it.exitCode == 0 }
                 ?.output
                 ?.trim()
