@@ -10,8 +10,23 @@ private const val ACTION_INTERVAL_SECONDS = "0.1"
 
 class TouchSimulator(
     private val adb: AdbExecutor,
-    private val actionsDirectory: Path = locateActionsDirectory(),
+    actionsDirectory: Path? = null,
 ) {
+    private val actionsDirectory: Path by lazy { actionsDirectory ?: locateActionsDirectory() }
+
+    fun simulateMonkey(packageName: String) {
+        require(packageName.matches(Regex("[A-Za-z0-9_.]+"))) { "Invalid app package name: $packageName" }
+        val command = "monkey -p $packageName --throttle 200 -v 200"
+        println("[monkey][$packageName] starting: $command")
+        val result = adb.shell(command)
+        if (result.output.isNotBlank()) println(result.output.trimEnd())
+        if (result.exitCode == 0) {
+            println("[monkey][$packageName] completed")
+        } else {
+            System.err.println("[monkey][$packageName] failed with exit code ${result.exitCode}")
+        }
+    }
+
     /**
      * Runs the configured Python UI scenario for [name].
      *
@@ -23,7 +38,7 @@ class TouchSimulator(
         Thread.sleep(4_000)
         if (name in arrayOf("dianping", "jd", "meituan", "xiecheng", "qqmusic", "wechat", "jd"))
             return
-        if (name in arrayOf("douyin", "kuaishou", "zhihu")) {
+        if (name in arrayOf("douyin", "kuaishou", "zhihu", "youtube")) {
             simulateShortVideoFeed(3, 3_000)
             return
         }

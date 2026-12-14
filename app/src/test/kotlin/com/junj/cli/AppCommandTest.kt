@@ -21,8 +21,8 @@ class AppCommandTest {
     }
 
     @Test
-    fun `short run accepts one round while ordinary runs keep ten`() {
-        assertEquals(10, parseArgs(arrayOf("-t", "3", "-a", "17")).testRoundCount)
+    fun `short run accepts one round while ordinary runs keep five`() {
+        assertEquals(5, parseArgs(arrayOf("-t", "3", "-a", "17")).testRoundCount)
         assertEquals(1, parseArgs(arrayOf("-t", "3", "-a", "17", "--rounds", "1")).testRoundCount)
     }
 

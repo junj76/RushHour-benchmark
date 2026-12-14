@@ -90,16 +90,15 @@ def main():
         def find_tab():
             screen = capture(device, package)
             tab = shorts_tab(screen)
-            return (screen, tab) if tab is not None else None
+            return (screen, tab) if tab is not None or shorts_viewer(screen) is not None else None
 
         screen, tab = wait_value(find_tab, args.timeout, "未找到底部 Shorts 导航按钮")
-        if not screen.home_selected():
-            raise RuntimeError("请先打开 YouTube 首页")
         row = {"name": "open_shorts", "status": "FAIL"}
         result["steps"].append(row)
         action_started = time.monotonic()
         try:
-            screen.element(device, tab).click()
+            if shorts_viewer(screen) is None:
+                screen.element(device, tab).click()
             wait_value(lambda: shorts_viewer(capture(device, package)) is not None,
                        args.timeout, "Shorts 容器未出现")
             row.update(status="PASS", detail={"method": "shorts_bottom_tab_control",

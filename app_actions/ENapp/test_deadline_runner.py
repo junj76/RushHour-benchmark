@@ -136,6 +136,18 @@ time.sleep(10)
         self.assertTrue(matches(node, {'selected':True, 'textMatches':'(?i)home'}))
         self.assertFalse(matches(node, {'selected':False}))
 
+    def test_wikihow_home_markers_exclude_loading_search_and_article(self):
+        def screen(ids):
+            return Screen('<hierarchy>' + ''.join(
+                '<node package="pkg" resource-id="%s" bounds="[0,0][100,100]"/>' % rid
+                for rid in ids) + '</hierarchy>', 'pkg')
+        home = ['search_button', 'defaultHomepage', 'hp_container_inner']
+        self.assertTrue(home_visible('wiki', screen(home), {}))
+        for ids in (['search_button', 'progressBar', 'webView'],
+                    ['search_button', 'bodyContent'],
+                    home + ['search_src_text'], home + ['searchresults_list']):
+            self.assertFalse(home_visible('wiki', screen(ids), {}))
+
     def test_gmail_compose_button_or_background_list_is_not_home(self):
         def screen(ids, web=False):
             xml = '<hierarchy>' + ''.join('<node package="com.google.android.gm" resource-id="com.google.android.gm:id/%s" bounds="[0,0][100,100]"/>' % rid for rid in ids)
@@ -195,6 +207,85 @@ time.sleep(10)
         result = recover(Backend(), 'reddit', {}, 0)
         self.assertFalse(result['home_verified'])
 
+    def test_timeout_does_not_trigger_restart(self):
+        class SlowBackend:
+            now = 0
+            def screen(self):
+                self.now += 1.5
+                raise TimeoutError('timed out')
+            def restart(self):
+                raise AssertionError('Must not restart without a current screen')
+            def sleep(self, seconds):
+                self.now += seconds
+        backend = SlowBackend()
+        result = recover(backend, 'uber', {}, 8, clock=lambda: backend.now, pause=backend.sleep)
+        self.assertFalse(result['restarted'])
+        self.assertFalse(result['home_verified'])
+
+    def test_weather_confirms_same_container_after_scrollable_changes(self):
+        class WeatherBackend:
+            now = 0
+            def __init__(self):
+                self.adb = Mock()
+            def screen(self):
+                scrollable = 'false' if self.adb.shell.called else 'true'
+                result = Screen('<hierarchy><node package="pkg" resource-id="scroll" '
+                                'class="android.widget.ScrollView" scrollable="%s" '
+                                'bounds="[0,0][100,100]"/></hierarchy>' % scrollable, 'pkg')
+                result.foreground_package = 'pkg'
+                return result
+            def sleep(self, seconds):
+                self.now += seconds
+        backend = WeatherBackend()
+        result = recover(backend, 'weather', {'package': 'pkg'}, 8,
+                         clock=lambda: backend.now, pause=backend.sleep)
+        self.assertTrue(result['home_verified'])
+        self.assertFalse(result['position_verified'])
+        self.assertEqual(backend.adb.shell.call_count, 1)
+        self.assertLess(backend.now, 8)
+
+    def test_settle_window_does_not_poll_device(self):
+        class FakeBackend:
+            now = 0
+            settle_until = 0
+            def screen(self):
+                if self.now < self.settle_until:
+                    raise AssertionError('Unnecessary UI query during settling')
+                result = Screen('<hierarchy><node package="pkg" bounds="[0,0][10,10]"/></hierarchy>', 'pkg')
+                return result
+            def back(self):
+                self.settle_until = self.now + 0.7
+            def restart(self):
+                self.settle_until = self.now + 0.8
+            def sleep(self, seconds):
+                self.now += seconds
+        backend = FakeBackend()
+        result = recover(backend, 'reddit', {}, 8, clock=lambda: backend.now, pause=backend.sleep)
+        self.assertEqual(result['errors'], [])
+        self.assertLessEqual(backend.now, 8)
+
+    def test_wikihow_loading_is_not_restarted_or_reported_as_home(self):
+        class LoadingBackend:
+            now = 0
+            def screen(self):
+                ids = ['search_button', 'progressBar'] if self.now < 4 else [
+                    'search_button', 'defaultHomepage', 'hp_search']
+                return Screen('<hierarchy>' + ''.join(
+                    '<node package="pkg" resource-id="%s" bounds="[0,0][10,10]"/>' % rid
+                    for rid in ids) + '</hierarchy>', 'pkg')
+            def back(self):
+                raise AssertionError('Loading must not be interrupted')
+            restart = back
+            def sleep(self, seconds):
+                self.now += seconds
+        backend = LoadingBackend()
+        result = recover(backend, 'wiki', {}, 8, clock=lambda: backend.now, pause=backend.sleep)
+        self.assertTrue(result['home_verified'])
+        self.assertFalse(result['restarted'])
+        self.assertEqual(result['errors'], [])
+        self.assertGreaterEqual(backend.now, 4)
+        self.assertLess(backend.now, 8)
+
     def test_restart_uses_resolved_explicit_activity(self):
         for package, activity in (
             ("com.google.android.googlequicksearchbox", ".SearchActivity"),
@@ -243,7 +334,7 @@ time.sleep(10)
         connection.getresponse.return_value.read.return_value = b'{"result":"xml"}'
         with patch('home_recovery.HTTPConnection', return_value=connection):
             self.assertEqual(backend.rpc('dumpWindowHierarchy', [False,50]), 'xml')
-        backend.adb.create_connection.return_value.settimeout.assert_called_once_with(0.65)
+        backend.adb.create_connection.return_value.settimeout.assert_called_once_with(1.5)
         connection.close.assert_called_once()
 
     def test_rpc_failure_closes_connection(self):
