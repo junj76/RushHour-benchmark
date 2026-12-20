@@ -44,6 +44,7 @@ class MetricsCollectorTest {
         assertEquals(1_344L, item.zswapPoolTotalSize)
         assertEquals(7L, item.zswapStoredPages)
         assertEquals(11L, item.zswapWrittenBackPages)
+        assertEquals(13L, item.zswapPoolFullBypassPages)
         assertEquals(3L, item.zswapPoolLimitHit)
     }
 
@@ -76,12 +77,14 @@ class MetricsCollectorTest {
         assertEquals(16L, item.pageSizeKb)
         assertEquals(112L, item.zswapStoredSizeKb)
         assertEquals(176L, item.zswapWrittenBackSizeKb)
+        assertEquals(208L, item.zswapPoolFullBypassSizeKb)
         assertEquals(1_048_448L, item.zramBdCount)
     }
 
     @Test
     fun `missing or invalid optional stats fall back to zero with legacy four KB pages`() {
         val item = parseSamplingItem("", 0)
+        assertEquals(0L, item.zswapPoolFullBypassPages)
         assertEquals(0L, item.zramBdCount)
         assertEquals(0L, item.zramOrigDataSize)
         assertEquals(0L, item.zswapPoolTotalSize)
@@ -143,5 +146,6 @@ class MetricsCollectorTest {
         pool_total_size=1376256
         pool_limit_hit=3
         written_back_pages=11
+        pool_full_bypass_pages=13
     """.trimIndent()
 }

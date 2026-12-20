@@ -27,7 +27,7 @@ import kotlin.random.Random
 
 fun main(args: Array<String>) = runBlocking {
     val config = parseArgs(args)
-    // rebootDevice()
+    rebootDevice()
     val output = ExperimentOutputPaths(config.outputDirectory)
     output.create()
     val logger = Logger(output.directory)

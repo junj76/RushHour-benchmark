@@ -41,6 +41,7 @@ internal val SAMPLE_SCRIPT: String = listOf(
     "echo \"pool_total_size=\$(cat /sys/kernel/debug/zswap/pool_total_size 2>/dev/null)\"",
     "echo \"pool_limit_hit=\$(cat /sys/kernel/debug/zswap/pool_limit_hit 2>/dev/null)\"",
     "echo \"written_back_pages=\$(cat /sys/kernel/debug/zswap/written_back_pages 2>/dev/null)\"",
+    "echo \"pool_full_bypass_pages=\$(cat /sys/kernel/debug/zswap/pool_full_bypass_pages 2>/dev/null)\"",
     // /proc/vmstat 的累计换入/换出页数：单位无歧义，做差即为本轮读写次数。
     "echo \"pswpin=\$(awk '/^pswpin/{print \$2}' /proc/vmstat)\"",
     "echo \"pswpout=\$(awk '/^pswpout/{print \$2}' /proc/vmstat)\"",
@@ -144,6 +145,7 @@ internal fun parseSamplingItem(rawOutput: String, sampleStamp: Long): SamplingIt
         zswapPoolTotalSize = labeledLong(zswap, "pool_total_size") / 1024L,
         zswapPoolLimitHit = labeledLong(zswap, "pool_limit_hit"),
         zswapWrittenBackPages = labeledLong(zswap, "written_back_pages"),
+        zswapPoolFullBypassPages = labeledLong(zswap, "pool_full_bypass_pages"),
         // stat 第 3、7 项是 512 字节扇区数；除以 2 得到 KB。
         flashDeviceReadKb = flash.getOrNull(2)?.toLongOrNull()?.div(2.0),
         flashDeviceWriteKb = flash.getOrNull(6)?.toLongOrNull()?.div(2.0),

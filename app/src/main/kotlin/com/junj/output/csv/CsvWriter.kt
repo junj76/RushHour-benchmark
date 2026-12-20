@@ -179,7 +179,9 @@ fun saveSampleResultsToCsv(
                 "zswapPoolTotalSize(KB)",
                 "zswapPoolLimitHit",
                 "zswapWrittenBackPages",
+                "zswapPoolFullBypassPages",
                 "zswapWrittenBackSize(KB)",
+                "zswapPoolFullBypassSize(KB)",
                 "zswapWriteBw(MB/s)",
                 "flashDeviceRead(KB/interval)",
                 "flashDeviceWrite(KB/interval)",
@@ -235,7 +237,9 @@ fun saveSampleResultsToCsv(
                     item.zswapPoolTotalSize,
                     item.zswapPoolLimitHit,
                     item.zswapWrittenBackPages,
+                    item.zswapPoolFullBypassPages,
                     item.zswapWrittenBackSizeKb,
+                    item.zswapPoolFullBypassSizeKb,
                     // 池满拒绝计数不能算进写回吞吐。首样本无运行前基线，速率记 0。
                     if (previous != null && item.pageSizeKb == previous.pageSizeKb) {
                         counterRateMbPerSecond(item.zswapWrittenBackPages, previous.zswapWrittenBackPages, elapsedMs, item.pageSizeKb)
