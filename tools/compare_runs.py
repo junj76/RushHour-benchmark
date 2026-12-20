@@ -69,9 +69,7 @@ RANKED = [
 ]
 
 
-# Canonical order == the order summary.txt writes: run -> config -> result -> launch -> latency
-# -> survival -> memory -> swap -> compression -> thermal. Inside launch it follows the launch
-# lifecycle (cold -> warm -> hot -> unknown -> other -> total), then the diagnostics.
+# Fixed CSV order from comparison_8GB(1).csv, after runId, scheme and status.
 PREFERRED_ORDER = [
     "run.id",
     "run.logsPath",
@@ -87,6 +85,12 @@ PREFERRED_ORDER = [
     "config.launchIntervalMs",
     "config.collectDelayMs",
     "config.swapLabel",
+    "config.workload",
+    "config.appCount",
+    "config.zramDisksizeMiB",
+    "config.zramDisksizeBytes",
+    "config.zramMemLimitMiB",
+    "config.zramMemLimitBytes",
     "config.zramBackingAction",
     "config.zramBackingDevice",
     "config.zramBackingMiB",
@@ -153,35 +157,16 @@ PREFERRED_ORDER = [
     "thermal.socMaxC",
     "thermal.skinStartC",
     "thermal.skinEndC",
-]
-
-
-# Keep the CSV layout stable across zswap-only, zRAM-only and mixed runs.
-CSV_KEYS = PREFERRED_ORDER + [
-    "config.workload",
-    "config.appCount",
-    "config.zramDisksizeMiB",
-    "config.zramMemLimitMiB",
-    "config.zramDisksizeBytes",
-    "config.zramMemLimitBytes",
     "swap.flashDeviceReadKb",
     "swap.flashDeviceWriteKb",
 ]
 
 
-def key_order(runs):
-    """Column order for raw summary keys: follow the writer's own section/key order.
-
-    parse_summary keeps insertion order, so the newest summary dictates the layout (it is written by
-    the current code, e.g. launch.cold -> warm -> hot -> unknown -> other -> total). Keys that only
-    appear in older files are appended afterwards so nothing is dropped.
-    """
+def key_order(runs, *, include_missing=False):
+    """Append extra keys in discovery order, starting with the newest summary."""
     every_key = {k for _, values in runs for k in values}
-    order, seen = [], set()
-    for key in PREFERRED_ORDER:
-        if key in every_key:
-            order.append(key)
-            seen.add(key)
+    order = [k for k in PREFERRED_ORDER if include_missing or k in every_key]
+    seen = set(order)
     for _, values in sorted(runs, key=lambda pair: pair[0], reverse=True):
         for key in values:
             if key not in seen:
@@ -365,9 +350,9 @@ def main():
             print("\n".join(build_report(runs, skipped, app_set)))
 
     if args.csv:
-        # 纯合并：列 = 所有 summary.txt 里出现过的键（按规范顺序），行 = 每个 run 一个。
+        # 固定保留模板列，额外的 summary.txt 字段追加在末尾。
         # 不产生任何派生列；缺失键统一写 "-"，保证没有空白单元格。
-        keys = list(dict.fromkeys(CSV_KEYS + key_order(runs)))
+        keys = key_order(runs, include_missing=True)
         with open(args.csv, "w", newline="", encoding="utf-8") as handle:
             writer = csv.writer(handle)
             # 只加三个标识列（runId/scheme/status）；run.id、run.logsPath 已在 keys 里。
