@@ -156,6 +156,19 @@ PREFERRED_ORDER = [
 ]
 
 
+# Keep the CSV layout stable across zswap-only, zRAM-only and mixed runs.
+CSV_KEYS = PREFERRED_ORDER + [
+    "config.workload",
+    "config.appCount",
+    "config.zramDisksizeMiB",
+    "config.zramMemLimitMiB",
+    "config.zramDisksizeBytes",
+    "config.zramMemLimitBytes",
+    "swap.flashDeviceReadKb",
+    "swap.flashDeviceWriteKb",
+]
+
+
 def key_order(runs):
     """Column order for raw summary keys: follow the writer's own section/key order.
 
@@ -354,7 +367,7 @@ def main():
     if args.csv:
         # 纯合并：列 = 所有 summary.txt 里出现过的键（按规范顺序），行 = 每个 run 一个。
         # 不产生任何派生列；缺失键统一写 "-"，保证没有空白单元格。
-        keys = key_order(runs)
+        keys = list(dict.fromkeys(CSV_KEYS + key_order(runs)))
         with open(args.csv, "w", newline="", encoding="utf-8") as handle:
             writer = csv.writer(handle)
             # 只加三个标识列（runId/scheme/status）；run.id、run.logsPath 已在 keys 里。

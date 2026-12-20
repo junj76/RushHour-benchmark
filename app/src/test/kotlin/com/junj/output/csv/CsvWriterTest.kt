@@ -122,10 +122,12 @@ class CsvWriterTest {
     @Test
     fun `zswap sizes and bandwidth use kernel page size and bd rate follows KB`() {
         val initial = sample(0, writtenBack = 20).copy(pageSizeKb = 16)
-        val next = initial.copy(sampleStamp = 2_000, zswapWrittenBackPages = 24, zramBdReads = 16)
+        val next = initial.copy(sampleStamp = 2_000, zswapWrittenBackPages = 24, zswapPoolFullBypassPages = 7, zramBdReads = 16)
         val rows = csvRows(listOf(initial, next))
         assertEquals((685_822L * 16L).toString(), rows[1]["zswapStoredSize(KB)"])
         assertEquals("384", rows[1]["zswapWrittenBackSize(KB)"])
+        assertEquals("7", rows[1]["zswapPoolFullBypassPages"])
+        assertEquals("112", rows[1]["zswapPoolFullBypassSize(KB)"])
         assertEquals(0.03125, rows[1].getValue("zswapWriteBw(MB/s)").toDouble())
         assertEquals(0.0078125, rows[1].getValue("zramBdReadBw(MB/s)").toDouble())
     }
